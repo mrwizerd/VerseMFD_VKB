@@ -32,13 +32,21 @@ var SERIOUS = { MAJOR_FLASHING: 4, MAJOR_ON: 3, MINOR_FLASHING: 2, MINOR_ON: 1 }
 var DB = JSON.parse(vmfd.readFile("devices.json") || "{}");
 var MAX_LEDS = Math.min(DB.maxLeds || 12, 30); // 30 fill the report
 
-// blinking: the time is picked per device in the LED editor; devices.json has the default
+// blinking: the color picker's last rows (module.json's grid) are blinking colors, a row per time
+// (devices.json's blinkRows), set per LED and state. Their hex is a step off the plain color's, to
+// tell them apart. A plain color in a moving or flashing state blinks at devices.json's blinkMs
 var DEFAULT_MS = DB.blinkMs === undefined ? 400 : Math.max(0, Number(DB.blinkMs) || 0); // 0: the device's own
-var SPEEDS = [100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000];
 (DB.blinkStates || []).forEach(function (s) { if (!BLINKS[s]) BLINKS[s] = SLOW; });
 if (DB.blinkStates) Object.keys(BLINKS).forEach(function (s) { if (DB.blinkStates.indexOf(s) < 0) delete BLINKS[s]; });
+var SWATCHES = {};    // a blinking square's hex -> its time in ms
+(function () {
+  var rows = DB.blinkRows || [];
+  var setting = (JSON.parse(vmfd.readFile("module.json") || "{}").settings || [])[0] || {};
+  var grid = (setting.grid || []).slice(-rows.length);
+  grid.forEach(function (row, i) { row.forEach(function (hex) { SWATCHES[hex.toLowerCase()] = Math.max(50, Number(rows[i]) || 0); }); });
+})();
 
-var blinkers = {};    // device id -> {on: blinking now, lit: its half, at: when it turns next, ms}
+var hasBlink = false; // an LED is blinking now
 var lastTick = 0, ticks = [], tickLogged = false;
 
 var now = {};      // the followed states' values
@@ -132,24 +140,35 @@ function joysticks() {
   return unique(vmfd.hid.devices().filter(function (d) { return d.usagePage === 1; }).map(describeDevice));
 }
 
-// the time picked for a device, in ms (0: the device's own blink)
-function blinkMs(d, leds) {
-  var picked = (leds["#variant"] || {})[d.key];
-  return /^\d+$/.test(picked) ? Number(picked) : DEFAULT_MS;
+// a second and third event for the same LEDs: each group that is on offers a "2nd event" group with
+// the same LEDs (once that is on, a "3rd event" one). Their rows are "<device>|<group>~2|<n>"
+function withLayers(d, leds, groups) {
+  var on = leds["#on"] || [];
+  var out = [];
+  groups.forEach(function (g) {
+    out.push(g);
+    if (g.optional && on.indexOf(d.key + "|" + g.id) < 0) return;
+    [["~2", "2nd event"], ["~3", "3rd event"]].every(function (l) {
+      var id = g.id + l[0];
+      out.push({ id: id, label: g.label + ": " + l[1], leds: g.leds, optional: true });
+      return on.indexOf(d.key + "|" + id) >= 0;
+    });
+  });
+  return out;
 }
+
+function layerOf(group) { return Number(group.split("~")[1] || 1); }
 
 function layout(d, leds) {
   var variants = entryFor(d.usb).variants || [];
   var picked = (leds["#variant"] || {})[d.key];
   var v = variants.filter(function (x) { return x.id === picked; })[0] || variants[0] || { id: "", groups: [] };
-  if (variants.length > 1) {
-    return { variantLabel: "Layout", variants: variants.map(function (x) { return [x.id, x.name]; }), variant: v.id, groups: v.groups };
-  }
-  // one layout only: the editor's drop-down picks the blink speed
-  var choices = [["default", "Default (" + (DEFAULT_MS ? DEFAULT_MS + " ms" : "stick's own") + ")"], ["0", "Stick's own"]]
-    .concat(SPEEDS.map(function (ms) { return [String(ms), ms + " ms"]; }));
-  var known = choices.some(function (c) { return c[0] === picked; });
-  return { variantLabel: "Blink speed", variants: choices, variant: known ? picked : "default", groups: v.groups };
+  return {
+    variantLabel: variants.length > 1 ? "Layout" : "",
+    variants: variants.length > 1 ? variants.map(function (x) { return [x.id, x.name]; }) : [],
+    variant: variants.length > 1 ? v.id : "",
+    groups: withLayers(d, leds, v.groups || [])
+  };
 }
 
 // ---- the report
@@ -203,6 +222,12 @@ function rgbOf(name) {
   return [1, 2, 3].map(function (i) { return Math.round(parseInt(m[i], 16) * 7 / 255); });
 }
 
+// a picked color: {rgb, ms} (ms 0: no blink of its own), or null
+function pick(value) {
+  var rgb = rgbOf(value);
+  return rgb ? { rgb: rgb, ms: SWATCHES[String(value).toLowerCase()] || 0 } : null;
+}
+
 // what an LED's setting gives now (null: nothing): {rgb, mode}. With more warning lights (also),
 // the most serious state's color
 function colorNow(e) {
@@ -211,12 +236,13 @@ function colorNow(e) {
   paths.forEach(function (f) {
     var v = f === "#fixed" ? "on" : now[f];
     if (v === undefined || v === null) return;
-    var rgb = rgbOf((e.colors || {})[String(v)]);
+    var c = pick((e.colors || {})[String(v)]);
     var r = SERIOUS[v] || 0;
-    if (rgb && r > rank) { best = rgb; rank = r; state = String(v); }
+    if (c && r > rank) { best = c; rank = r; state = String(v); }
   });
   if (!best) return null;
-  return { rgb: best, mode: BLINKS[state] || ON };
+  var ms = best.ms || (BLINKS[state] ? DEFAULT_MS : 0);
+  return { rgb: best.rgb, ms: ms, mode: ms ? ON : (BLINKS[state] || ON) };
 }
 
 // how a picked color goes to an LED: {c1, c2, cm} (color 1, color 2, color mode: 0 color 1,
@@ -244,8 +270,6 @@ function fit(rgb, led) {
 
 function slotsFor(d, leds) {
   var on = leds["#on"] || [];
-  var ms = blinkMs(d, leds);
-  var st = blinkers[d.id] || (blinkers[d.id] = { on: false, lit: true, at: 0, ms: ms });
   var live = {};
   var defs = {};     // LED ID -> its entry in devices.json
   layout(d, leds).groups.forEach(function (g) {
@@ -253,7 +277,10 @@ function slotsFor(d, leds) {
     (g.leds || []).forEach(function (l) { defs[l.n - 1] = l; });
   });
   var byLed = {};
-  Object.keys(leds).forEach(function (k) {
+  // the 1st event's rows first: a later one with a color for its state now takes the LED over
+  Object.keys(leds).filter(function (k) { return k.charAt(0) !== "#"; }).sort(function (a, b) {
+    return layerOf(a.split("|")[1] || "") - layerOf(b.split("|")[1] || "");
+  }).forEach(function (k) {
     var p = k.split("|"); // device key | group | n
     if (p[0] !== d.key || !live[p[1]]) return;
     var e = current(leds[k], "leds");
@@ -275,31 +302,21 @@ function slotsFor(d, leds) {
     // off is "on, with no brightness": LED mode off leaves a module's LED glowing dim
     if (!f) return { led: i, c1: [0, 0, 0], c2: [0, 0, 0], cm: 4, mode: ON };
     var mode = byLed[i].mode;
-    // timed here, unless it's the device's own blink or the LED the editor is showing
-    if (ms && mode !== ON && byLed[i] !== probe) {
-      st.on = true;
-      if (!st.lit) return { led: i, c1: [0, 0, 0], c2: [0, 0, 0], cm: 4, mode: ON };
-      mode = ON;
+    // timed here: lit for ms, then dark for ms. The same time on two LEDs blinks them together
+    var ms = byLed[i].ms;
+    if (ms) {
+      hasBlink = true;
+      if (Math.floor(Date.now() / ms) % 2) return { led: i, c1: [0, 0, 0], c2: [0, 0, 0], cm: 4, mode: ON };
     }
-    return { led: i, c1: f.c1, c2: f.c2, cm: f.cm, mode: mode };
+    return { led: i, c1: f.c1, c2: f.c2, cm: f.cm, mode: byLed[i].mode };
   });
 }
 
 // sends every device its LEDs as they are now
 function update() {
   var leds = vmfd.settings.leds || {};
-  devices().forEach(function (d) {
-    var st = blinkers[d.id];
-    var was = !!(st && st.on);
-    var before = st && st.ms;
-    if (st) st.on = false;
-    var slots = slotsFor(d, leds);
-    st = blinkers[d.id];
-    st.ms = blinkMs(d, leds);
-    if (st.on && (!was || before !== st.ms)) st.at = Date.now() + st.ms;
-    if (!st.on) st.lit = true;
-    send(d.id, slots);
-  });
+  hasBlink = false;
+  devices().forEach(function (d) { send(d.id, slotsFor(d, leds)); });
 }
 
 function apply() {
@@ -311,11 +328,16 @@ function apply() {
 function setUp() {
   var count = function (setting, does) {
     var rows = vmfd.settings[setting] || {};
+    var seen = {}; // one LED with several events counts once
     return Object.keys(rows).filter(function (k) {
       var v = rows[k];
       if (k.charAt(0) === "#" || !v || typeof v !== "object") return false;
       if (!v.tabs) return setting === "leds" && Object.keys(v.follows ? v.colors || {} : v).length > 0;
       return Object.keys(v.tabs).some(function (t) { return does(v.tabs[t] || {}); });
+    }).filter(function (k) {
+      var id = k.replace(/~\d+/, "");
+      if (seen[id]) return false;
+      return (seen[id] = true);
     }).length;
   };
   var leds = count("leds", function (x) { return x.follows !== "" && Object.keys(x.colors || {}).length > 0; });
@@ -477,8 +499,8 @@ vmfd.onAction(function (a) {
   if (!a.on) probe = null;
   else if (a.action === "identify") probe = { id: d.id, led: Number(a.led) - 1, rgb: COLORS.white, mode: FAST };
   else {
-    var rgb = rgbOf(a.color) || COLORS.off;
-    probe = { id: d.id, led: Number(a.led) - 1, rgb: rgb, mode: ON };
+    var c = pick(a.color) || { rgb: COLORS.off, ms: 0 };
+    probe = { id: d.id, led: Number(a.led) - 1, rgb: c.rgb, ms: c.ms, mode: ON };
   }
   apply();
 });
@@ -500,15 +522,7 @@ vmfd.onTick(function () {
     }
   }
   lastTick = t;
-  var turned = false;
-  Object.keys(blinkers).forEach(function (id) {
-    var st = blinkers[id];
-    if (!st.on || t < st.at) return;
-    st.lit = !st.lit;
-    st.at = Math.max(st.at + st.ms, t + 1); // no drift, no catching up
-    turned = true;
-  });
-  if (turned) update();
+  if (hasBlink) update(); // sends only when an LED's half has turned
   if (t >= lookAt) {
     lookAt = t + 5000;
     var ids = plugged();

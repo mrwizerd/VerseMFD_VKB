@@ -1,7 +1,7 @@
 {
   "id": "vkb",
   "name": "VKB",
-  "version": "0.1.7",
+  "version": "0.1.10",
   "icon": "icon.svg",
   "author": "VerseMFD_VKB",
   "license": "MIT",
@@ -89,6 +89,51 @@
           "#aa00aa",
           "#aa0055",
           "#555555"
+        ],
+        [
+          "#ff0001",
+          "#ff5501",
+          "#ffff01",
+          "#aaff01",
+          "#00ff01",
+          "#00ff56",
+          "#00fffe",
+          "#00aafe",
+          "#0000fe",
+          "#5500fe",
+          "#ff00fe",
+          "#ff00ab",
+          "#aaaaab"
+        ],
+        [
+          "#ff0002",
+          "#ff5502",
+          "#ffff02",
+          "#aaff02",
+          "#00ff02",
+          "#00ff57",
+          "#00fffd",
+          "#00aafd",
+          "#0000fd",
+          "#5500fd",
+          "#ff00fd",
+          "#ff00ac",
+          "#aaaaac"
+        ],
+        [
+          "#ff0003",
+          "#ff5503",
+          "#ffff03",
+          "#aaff03",
+          "#00ff03",
+          "#00ff58",
+          "#00fffc",
+          "#00aafc",
+          "#0000fc",
+          "#5500fc",
+          "#ff00fc",
+          "#ff00ad",
+          "#aaaaad"
         ]
       ],
       "palette": [

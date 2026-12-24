@@ -1,6 +1,6 @@
 {
  "format": 1,
- "about": "VKB LED layouts for the VKB module. LED IDs are VKB's (shown as labels); n is the ID + 1. A device is matched by USB name (regex, case-insensitive); the first match wins. Module LED IDs depend on how modules are connected: see VKBDevCfg, Global > External > External devices, 'Base'. Edit freely. An LED is two-color green + red unless it says otherwise: 'rgb': true, 'pair' (other two colors, VKB's color 1 and color 2), or 'channels': ['any'] (one color, lit by any picked color). blinkMs: how long a blinking LED is lit, then dark, in milliseconds (0: the device's own blink). blinkStates: the game states an LED blinks in. Restart VerseMFD after a change.",
+ "about": "VKB LED layouts for the VKB module. LED IDs are VKB's (shown as labels); n is the ID + 1. A device is matched by USB name (regex, case-insensitive); the first match wins. Module LED IDs depend on how modules are connected: see VKBDevCfg, Global > External > External devices, 'Base'. Edit freely. An LED is two-color green + red unless it says otherwise: 'rgb': true, 'pair' (other two colors, VKB's color 1 and color 2), or 'channels': ['any'] (one color, lit by any picked color). blinkMs: how long a blinking LED is lit, then dark, in milliseconds (0: the device's own blink). blinkStates: the game states an LED blinks in. Restart VerseMFD after a change. blinkRows: the times of the color picker's blinking rows, its last rows (module.json's grid).",
  "maxLeds": 16,
  "blinkMs": 400,
  "blinkStates": [
@@ -758,5 +758,10 @@
     }
    ]
   }
+ ],
+ "blinkRows": [
+  150,
+  400,
+  1000
  ]
 }

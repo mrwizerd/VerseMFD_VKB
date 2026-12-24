@@ -2,7 +2,7 @@
 
 LEDs follow Star Citizen's game state, and VKB buttons run game actions. Adapted from the VIRPIL module by LordSkippy. Not made or endorsed by VKB.
 
-**Status: version 0.1.7. LED numbering with an SEM is confirmed on hardware; off works on an SEM; red is not yet confirmed.**
+**Status: version 0.1.10. LED numbering with an SEM is confirmed on hardware; off works on an SEM; red is not yet confirmed.**
 
 ## Install
 
@@ -22,11 +22,25 @@ LEDs follow Star Citizen's game state, and VKB buttons run game actions. Adapted
 
 Labels are VKB's LED IDs. For modules (SEM, FSM-GA and others) the IDs depend on how they are connected: in VKBDevCfg see Global > External > External devices, column **Base**. Turn on the matching "Module LEDs" group in the editor. On a Gladiator, IDs 10 and 11 are always treated as the grip's LEDs.
 
+## Several events on one LED
+
+In the LED editor, switch on **Stick: 2nd event**. It lists the same LEDs again, each with its own event and colors. Switching it on also offers **Stick: 3rd event**. Module LED groups work the same way.
+
+The highest event that has a color for its current state wins: 3rd over 2nd over 1st. Leave a state without a color to let the event below show. **Off** counts as a color and makes the LED dark.
+
 ## Blinking
 
-Pick the time in VerseMFD's LED editor, in the **Blink speed** drop-down. It is set per device: how long an LED is lit, then dark. **Stick's own** uses the device's blink.
+The color picker has three extra rows of squares below the normal ones. A color from them blinks, for that LED and state only:
 
-The default, and the states that blink, are near the top of `devices.json`. Restart VerseMFD after changing the file.
+| Row | Lit, then dark |
+| --- | --- |
+| 4th | 150 ms |
+| 5th | 400 ms |
+| 6th | 1000 ms |
+
+To change a time, edit `blinkRows` in `devices.json` and restart VerseMFD.
+
+A plain color still blinks while something moves or flashes. That default is near the top of `devices.json`; restart VerseMFD after changing it.
 
 - `blinkMs`: the default time, 400.
 - `blinkStates`: the states that blink. Add one, such as `"OPENED"`, to make LEDs blink in it.
