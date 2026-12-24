@@ -25,16 +25,12 @@
         {
          "n": 11,
          "label": "10",
-         "name": "Grip top bar (RGB)",
-         "rgb": true
+         "name": "LED ID 10"
         },
         {
          "n": 12,
          "label": "11",
-         "name": "POV / miniswitch (red only)",
-         "channels": [
-          "any"
-         ]
+         "name": "LED ID 11"
         },
         {
          "n": 1,
@@ -456,8 +452,7 @@
         {
          "n": 11,
          "label": "10",
-         "name": "LED ID 10",
-         "rgb": true
+         "name": "LED ID 10"
         },
         {
          "n": 12,
