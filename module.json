@@ -1,0 +1,164 @@
+{
+  "id": "vkb",
+  "name": "VKB",
+  "version": "0.1.4",
+  "icon": "icon.svg",
+  "author": "VerseMFD_VKB",
+  "license": "MIT",
+  "description": "Sets the colors of your VKB devices' LEDs by game state (master mode, landing gear, warnings…), and lets VKB buttons run game actions, one on a press and another on a hold. Each LED and button can be set differently on foot, in EVA and seated. An LED blinks while the landing gear moves or a warning light flashes. When VerseMFD closes, the module switches off the LEDs it set. Not made or endorsed by VKB; VKB is its owner's trademark.",
+  "credits": [
+    {
+      "name": "VIRPIL module",
+      "by": "LordSkippy",
+      "url": "https://gitlab.com/verseguide/VerseMFD",
+      "what": "This module is adapted from it (MIT)"
+    },
+    {
+      "name": "pyvkb",
+      "by": "ventorvar",
+      "url": "https://github.com/ventorvar/pyvkb",
+      "what": "The VKB LED report"
+    },
+    {
+      "name": "vkb-msfs-led",
+      "by": "tiberiusteng",
+      "url": "https://github.com/tiberiusteng/vkb-msfs-led",
+      "what": "SEM and FSM-GA LED numbers"
+    }
+  ],
+  "api": 1,
+  "run": {
+    "script": "main.js"
+  },
+  "permissions": {
+    "telemetry": true,
+    "hid": [
+      "231d"
+    ],
+    "actions": true
+  },
+  "settings": [
+    {
+      "key": "leds",
+      "type": "leds",
+      "label": "LEDs",
+      "follow": "vehicle.state.master_mode.mode",
+      "context": "actor.state.locomotion",
+      "grid": [
+        [
+          "#ff5555",
+          "#ffaa55",
+          "#ffff55",
+          "#aaff55",
+          "#55ff55",
+          "#55ffaa",
+          "#55ffff",
+          "#55aaff",
+          "#5555ff",
+          "#aa55ff",
+          "#ff55ff",
+          "#ff55aa",
+          "#ffffff"
+        ],
+        [
+          "#ff0000",
+          "#ff5500",
+          "#ffff00",
+          "#aaff00",
+          "#00ff00",
+          "#00ff55",
+          "#00ffff",
+          "#00aaff",
+          "#0000ff",
+          "#5500ff",
+          "#ff00ff",
+          "#ff00aa",
+          "#aaaaaa"
+        ],
+        [
+          "#aa0000",
+          "#aa5500",
+          "#aaaa00",
+          "#55aa00",
+          "#00aa00",
+          "#00aa55",
+          "#00aaaa",
+          "#0055aa",
+          "#0000aa",
+          "#5500aa",
+          "#aa00aa",
+          "#aa0055",
+          "#555555"
+        ]
+      ],
+      "palette": [
+        [
+          "off",
+          "#000000"
+        ],
+        [
+          "red",
+          "#ff3b30"
+        ],
+        [
+          "orange",
+          "#ff9500"
+        ],
+        [
+          "yellow",
+          "#ffd60a"
+        ],
+        [
+          "green",
+          "#34c759"
+        ],
+        [
+          "cyan",
+          "#32d4de"
+        ],
+        [
+          "blue",
+          "#2f6bff"
+        ],
+        [
+          "purple",
+          "#a050ff"
+        ],
+        [
+          "magenta",
+          "#ff2dd2"
+        ],
+        [
+          "white",
+          "#ffffff"
+        ]
+      ],
+      "suggest": {
+        "NAVIGATION": "blue",
+        "SCM": "green",
+        "STEALTH": "yellow",
+        "true": "green",
+        "DEPLOYED": "green",
+        "DEPLOYING": "orange",
+        "RETRACTING": "orange",
+        "MINOR_ON": "orange",
+        "MINOR_FLASHING": "orange",
+        "MAJOR_ON": "red",
+        "MAJOR_FLASHING": "red",
+        "OPENED": "orange",
+        "LOCKED": "red",
+        "ON_FOOT": "green",
+        "EVA": "cyan",
+        "SEATED": "blue"
+      },
+      "default": {}
+    },
+    {
+      "key": "keys",
+      "type": "keys",
+      "label": "Buttons",
+      "context": "actor.state.locomotion",
+      "default": {}
+    }
+  ]
+}
