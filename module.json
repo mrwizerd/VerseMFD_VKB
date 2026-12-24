@@ -1,7 +1,7 @@
 {
   "id": "vkb",
   "name": "VKB",
-  "version": "0.1.4",
+  "version": "0.1.7",
   "icon": "icon.svg",
   "author": "VerseMFD_VKB",
   "license": "MIT",
@@ -23,7 +23,7 @@
       "name": "vkb-msfs-led",
       "by": "tiberiusteng",
       "url": "https://github.com/tiberiusteng/vkb-msfs-led",
-      "what": "SEM and FSM-GA LED numbers"
+      "what": "How two-color module LEDs are driven"
     }
   ],
   "api": 1,

@@ -2,7 +2,7 @@
 
 LEDs follow Star Citizen's game state, and VKB buttons run game actions. Adapted from the VIRPIL module by LordSkippy. Not made or endorsed by VKB.
 
-**Status: version 0.1.4. LED numbering with an SEM is confirmed on hardware; off works on an SEM; red is not yet confirmed.**
+**Status: version 0.1.7. LED numbering with an SEM is confirmed on hardware; off works on an SEM; red is not yet confirmed.**
 
 ## Install
 
@@ -20,7 +20,18 @@ LEDs follow Star Citizen's game state, and VKB buttons run game actions. Adapted
 
 ## LED numbers
 
-Labels are VKB's LED IDs. For modules (SEM, FSM-GA and others) the IDs depend on how they are connected: in VKBDevCfg see Global > External > External devices, column **Base**. The layout "With SEM (base 10) and FSM-GA (base 18)" uses the numbers from the vkb-msfs-led bridge. Turn on the SEM and FSM-GA groups in the editor.
+Labels are VKB's LED IDs. For modules (SEM, FSM-GA and others) the IDs depend on how they are connected: in VKBDevCfg see Global > External > External devices, column **Base**. Turn on the matching "Module LEDs" group in the editor. On a Gladiator, IDs 10 and 11 are always treated as the grip's LEDs.
+
+## Blinking
+
+Pick the time in VerseMFD's LED editor, in the **Blink speed** drop-down. It is set per device: how long an LED is lit, then dark. **Stick's own** uses the device's blink.
+
+The default, and the states that blink, are near the top of `devices.json`. Restart VerseMFD after changing the file.
+
+- `blinkMs`: the default time, 400.
+- `blinkStates`: the states that blink. Add one, such as `"OPENED"`, to make LEDs blink in it.
+
+The blink can't be faster or more precise than VerseMFD's timer. The module log shows how often it runs, a few seconds after start.
 
 ## Limits
 

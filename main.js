@@ -32,6 +32,15 @@ var SERIOUS = { MAJOR_FLASHING: 4, MAJOR_ON: 3, MINOR_FLASHING: 2, MINOR_ON: 1 }
 var DB = JSON.parse(vmfd.readFile("devices.json") || "{}");
 var MAX_LEDS = Math.min(DB.maxLeds || 12, 30); // 30 fill the report
 
+// blinking: the time is picked per device in the LED editor; devices.json has the default
+var DEFAULT_MS = DB.blinkMs === undefined ? 400 : Math.max(0, Number(DB.blinkMs) || 0); // 0: the device's own
+var SPEEDS = [100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000];
+(DB.blinkStates || []).forEach(function (s) { if (!BLINKS[s]) BLINKS[s] = SLOW; });
+if (DB.blinkStates) Object.keys(BLINKS).forEach(function (s) { if (DB.blinkStates.indexOf(s) < 0) delete BLINKS[s]; });
+
+var blinkers = {};    // device id -> {on: blinking now, lit: its half, at: when it turns next, ms}
+var lastTick = 0, ticks = [], tickLogged = false;
+
 var now = {};      // the followed states' values
 var applied = {};  // device id -> {sig, keys}: what it was sent last
 var probe = null;  // {id, led, rgb, mode}: the LED the editor is showing
@@ -123,16 +132,24 @@ function joysticks() {
   return unique(vmfd.hid.devices().filter(function (d) { return d.usagePage === 1; }).map(describeDevice));
 }
 
+// the time picked for a device, in ms (0: the device's own blink)
+function blinkMs(d, leds) {
+  var picked = (leds["#variant"] || {})[d.key];
+  return /^\d+$/.test(picked) ? Number(picked) : DEFAULT_MS;
+}
+
 function layout(d, leds) {
   var variants = entryFor(d.usb).variants || [];
   var picked = (leds["#variant"] || {})[d.key];
   var v = variants.filter(function (x) { return x.id === picked; })[0] || variants[0] || { id: "", groups: [] };
-  return {
-    variantLabel: variants.length > 1 ? "Layout" : "",
-    variants: variants.length > 1 ? variants.map(function (x) { return [x.id, x.name]; }) : [],
-    variant: variants.length > 1 ? v.id : "",
-    groups: v.groups
-  };
+  if (variants.length > 1) {
+    return { variantLabel: "Layout", variants: variants.map(function (x) { return [x.id, x.name]; }), variant: v.id, groups: v.groups };
+  }
+  // one layout only: the editor's drop-down picks the blink speed
+  var choices = [["default", "Default (" + (DEFAULT_MS ? DEFAULT_MS + " ms" : "stick's own") + ")"], ["0", "Stick's own"]]
+    .concat(SPEEDS.map(function (ms) { return [String(ms), ms + " ms"]; }));
+  var known = choices.some(function (c) { return c[0] === picked; });
+  return { variantLabel: "Blink speed", variants: choices, variant: known ? picked : "default", groups: v.groups };
 }
 
 // ---- the report
@@ -227,6 +244,8 @@ function fit(rgb, led) {
 
 function slotsFor(d, leds) {
   var on = leds["#on"] || [];
+  var ms = blinkMs(d, leds);
+  var st = blinkers[d.id] || (blinkers[d.id] = { on: false, lit: true, at: 0, ms: ms });
   var live = {};
   var defs = {};     // LED ID -> its entry in devices.json
   layout(d, leds).groups.forEach(function (g) {
@@ -255,13 +274,36 @@ function slotsFor(d, leds) {
     var f = fit(byLed[i].rgb, defs[i]);
     // off is "on, with no brightness": LED mode off leaves a module's LED glowing dim
     if (!f) return { led: i, c1: [0, 0, 0], c2: [0, 0, 0], cm: 4, mode: ON };
-    return { led: i, c1: f.c1, c2: f.c2, cm: f.cm, mode: byLed[i].mode };
+    var mode = byLed[i].mode;
+    // timed here, unless it's the device's own blink or the LED the editor is showing
+    if (ms && mode !== ON && byLed[i] !== probe) {
+      st.on = true;
+      if (!st.lit) return { led: i, c1: [0, 0, 0], c2: [0, 0, 0], cm: 4, mode: ON };
+      mode = ON;
+    }
+    return { led: i, c1: f.c1, c2: f.c2, cm: f.cm, mode: mode };
+  });
+}
+
+// sends every device its LEDs as they are now
+function update() {
+  var leds = vmfd.settings.leds || {};
+  devices().forEach(function (d) {
+    var st = blinkers[d.id];
+    var was = !!(st && st.on);
+    var before = st && st.ms;
+    if (st) st.on = false;
+    var slots = slotsFor(d, leds);
+    st = blinkers[d.id];
+    st.ms = blinkMs(d, leds);
+    if (st.on && (!was || before !== st.ms)) st.at = Date.now() + st.ms;
+    if (!st.on) st.lit = true;
+    send(d.id, slots);
   });
 }
 
 function apply() {
-  var leds = vmfd.settings.leds || {};
-  devices().forEach(function (d) { send(d.id, slotsFor(d, leds)); });
+  update();
   vmfd.status(setUp());
   warnNow(false);
 }
@@ -449,6 +491,24 @@ var lookAt = Date.now() + 5000;
 
 vmfd.onTick(function () {
   var t = Date.now();
+  // blinking can't be quicker than VerseMFD calls here: say how often that is, once
+  if (!tickLogged && lastTick) {
+    ticks.push(t - lastTick);
+    if (ticks.length === 20) {
+      tickLogged = true;
+      vmfd.log("Timer runs about every " + Math.round(ticks.reduce(function (a, b) { return a + b; }, 0) / 20) + " ms; a blink can't be quicker");
+    }
+  }
+  lastTick = t;
+  var turned = false;
+  Object.keys(blinkers).forEach(function (id) {
+    var st = blinkers[id];
+    if (!st.on || t < st.at) return;
+    st.lit = !st.lit;
+    st.at = Math.max(st.at + st.ms, t + 1); // no drift, no catching up
+    turned = true;
+  });
+  if (turned) update();
   if (t >= lookAt) {
     lookAt = t + 5000;
     var ids = plugged();
