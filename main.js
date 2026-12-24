@@ -271,10 +271,11 @@ function fit(rgb, led) {
 function slotsFor(d, leds) {
   var on = leds["#on"] || [];
   var live = {};
-  var defs = {};     // LED ID -> its entry in devices.json
+  var defs = {};     // group -> LED ID -> its entry in devices.json (IDs 10, 11: grip or module)
   layout(d, leds).groups.forEach(function (g) {
     if (!g.optional || on.indexOf(d.key + "|" + g.id) >= 0) live[g.id] = true;
-    (g.leds || []).forEach(function (l) { defs[l.n - 1] = l; });
+    defs[g.id] = {};
+    (g.leds || []).forEach(function (l) { defs[g.id][l.n - 1] = l; });
   });
   var byLed = {};
   // the 1st event's rows first: a later one with a color for its state now takes the LED over
@@ -285,9 +286,12 @@ function slotsFor(d, leds) {
     if (p[0] !== d.key || !live[p[1]]) return;
     var e = current(leds[k], "leds");
     var c = e && colorNow(e);
-    if (c) byLed[Number(p[2]) - 1] = c;
+    if (c) { c.def = defs[p[1]][Number(p[2]) - 1]; byLed[Number(p[2]) - 1] = c; }
   });
-  if (probe && probe.id === d.id) byLed[probe.led] = probe;
+  if (probe && probe.id === d.id) {
+    probe.def = (defs[probe.group] || {})[probe.led];
+    byLed[probe.led] = probe;
+  }
   var ids = Object.keys(byLed).map(Number).sort(function (a, b) { return a - b; });
   // the LED being shown is never the one left out
   if (ids.length > MAX_LEDS) {
@@ -298,7 +302,7 @@ function slotsFor(d, leds) {
     ids = keep;
   }
   return ids.map(function (i) {
-    var f = fit(byLed[i].rgb, defs[i]);
+    var f = fit(byLed[i].rgb, byLed[i].def);
     // off is "on, with no brightness": LED mode off leaves a module's LED glowing dim
     if (!f) return { led: i, c1: [0, 0, 0], c2: [0, 0, 0], cm: 4, mode: ON };
     var mode = byLed[i].mode;
@@ -483,7 +487,20 @@ vmfd.onState(function (changes) {
   apply();
 });
 
+// logs what the LED editor saves, row by row as it changes: to find the fields of new menu settings
+var saved = {};
+function logSaved(quiet) {
+  var rows = vmfd.settings.leds || {};
+  Object.keys(rows).forEach(function (k) {
+    var text = JSON.stringify(rows[k]);
+    if (saved[k] !== text && !quiet) vmfd.log("Saved " + k + " = " + text);
+    saved[k] = text;
+  });
+}
+logSaved(true);
+
 vmfd.onSettings(function () {
+  logSaved(false);
   describe();
   vmfd.subscribe(follows(), 5);
   apply();
@@ -497,10 +514,10 @@ vmfd.onAction(function (a) {
   var d = devices().filter(function (x) { return x.key === a.device; })[0];
   if (!d) return;
   if (!a.on) probe = null;
-  else if (a.action === "identify") probe = { id: d.id, led: Number(a.led) - 1, rgb: COLORS.white, mode: FAST };
+  else if (a.action === "identify") probe = { id: d.id, group: a.group, led: Number(a.led) - 1, rgb: COLORS.white, mode: FAST };
   else {
     var c = pick(a.color) || { rgb: COLORS.off, ms: 0 };
-    probe = { id: d.id, led: Number(a.led) - 1, rgb: c.rgb, ms: c.ms, mode: ON };
+    probe = { id: d.id, group: a.group, led: Number(a.led) - 1, rgb: c.rgb, ms: c.ms, mode: ON };
   }
   apply();
 });

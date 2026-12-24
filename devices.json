@@ -25,12 +25,16 @@
         {
          "n": 11,
          "label": "10",
-         "name": "LED ID 10"
+         "name": "Grip top (RGB)",
+         "rgb": true
         },
         {
          "n": 12,
          "label": "11",
-         "name": "LED ID 11"
+         "name": "Grip POV (red only)",
+         "channels": [
+          "any"
+         ]
         },
         {
          "n": 1,
@@ -40,6 +44,23 @@
           "blue",
           "red"
          ]
+        }
+       ]
+      },
+      {
+       "id": "ids10",
+       "label": "Alternate Settings for IDs 10-11",
+       "optional": true,
+       "leds": [
+        {
+         "n": 11,
+         "label": "10",
+         "name": "Module LED ID 10"
+        },
+        {
+         "n": 12,
+         "label": "11",
+         "name": "Module LED ID 11"
         }
        ]
       },
@@ -452,12 +473,30 @@
         {
          "n": 11,
          "label": "10",
-         "name": "LED ID 10"
+         "name": "LED ID 10 (RGB)",
+         "rgb": true
         },
         {
          "n": 12,
          "label": "11",
          "name": "LED ID 11"
+        }
+       ]
+      },
+      {
+       "id": "ids10",
+       "label": "Alternate Settings for IDs 10-11",
+       "optional": true,
+       "leds": [
+        {
+         "n": 11,
+         "label": "10",
+         "name": "Module LED ID 10"
+        },
+        {
+         "n": 12,
+         "label": "11",
+         "name": "Module LED ID 11"
         }
        ]
       },
@@ -755,8 +794,8 @@
   }
  ],
  "blinkRows": [
-  150,
-  400,
-  1000
+  100,
+  200,
+  400
  ]
 }
